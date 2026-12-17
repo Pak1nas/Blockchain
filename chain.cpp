@@ -1,5 +1,6 @@
 #include "chain.h"
 #include <iostream>
+#include <algorithm>
 
 using namespace std;
 
@@ -88,7 +89,8 @@ string pay(const Transaction& tx, State& state){
     return "";
 }
 
-Block createBlock(const Block& previous, const vector<Transaction>& pool, const State& state){
+Block createBlock(const Block& previous, const vector<Transaction>& pool,
+                  const State& state){
 
     State temp = state;
     Block block;
@@ -134,3 +136,15 @@ bool acceptBlock(const Block& block, vector<Block>& chain, State& state){
     return true;
 }
 
+vector<Block> createCandidates(const Block& previous, vector<Transaction> pool, const State& state, mt19937& gen){
+
+    vector<Block> candidates;
+
+    for(int i = 0; i < 5; i++){
+        shuffle(pool.begin(), pool.end(), gen);
+        Block block = createBlock(previous, pool, state);
+        candidates.push_back(block);
+    }
+
+    return candidates;
+}
