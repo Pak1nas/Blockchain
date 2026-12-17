@@ -25,8 +25,8 @@ void showBlock(const Block& block, int height, double seconds){
     cout << "Hash: " << calculateBlockHash(block) << endl;
     cout << "Difficulty: " << block.difficulty << endl;
     cout << "Nonce: " << block.nonce << endl;
-    cout << "Bandymai: " << block.nonce + 1 << endl;
-    cout << "Kasimo laikas: " << seconds << " s" << endl;
+    cout << "Laimetojo bandymai: " << block.nonce + 1 << endl;
+    cout << "Visu kandidatu kasimo laikas: " << seconds << " s" << endl;
 }
 
 int main(){
@@ -50,21 +50,26 @@ int main(){
     while(!pool.empty()){
 
         vector<Block> candidates = createCandidates(chain.back(), pool, state, gen);
-        cout << "Kandidatu: " << candidates.size() << endl;
-
-        Block block = candidates[0];
-
-        if(block.transactions.empty())
+        if(candidates[0].transactions.empty())
             break;
 
+        vector<int> attempts;
         auto miningStart = chrono::steady_clock::now();
+        int winner = findWinner(candidates, attempts);
+        chrono::duration<double> elapsed = chrono::steady_clock::now() - miningStart;
 
-        if(!mineBlock(block)){
+        cout << "Kandidatu bandymai: ";
+        for(int number : attempts)
+            cout << number << " ";
+        cout << endl;
+
+        if(winner == -1){
             cout << "Pasiekta kasimo riba" << endl;
             break;
         }
 
-        chrono::duration<double> elapsed = chrono::steady_clock::now() - miningStart;
+        cout << "Laimejo kandidatas: " << winner + 1 << endl;
+        Block block = candidates[winner];
 
         if(!acceptBlock(block, chain, state)){
             cout << "Netinkamas blokas" << endl;
