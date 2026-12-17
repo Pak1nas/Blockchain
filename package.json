@@ -1,7 +1,7 @@
 {
   "name":"taskport",
   "private":true,
-  "version":"0.2.0",
-  "scripts":{"start":"node scripts/start.cjs","test":"node --test scripts/test.cjs","gas":"node scripts/gas.cjs","preview":"node scripts/start.cjs --preview"},
+  "version":"0.3.0",
+  "scripts":{"start":"node scripts/start.cjs","test":"node --test scripts/test.cjs scripts/extra.cjs","gas":"node scripts/gas.cjs","preview":"node scripts/start.cjs --preview"},
   "dependencies":{"ethers":"6.13.5","ganache":"7.9.2","solc":"0.8.28"}
 }
