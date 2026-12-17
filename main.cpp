@@ -23,8 +23,7 @@ int main(){
 
     cout << "Generuojamos transakcijos..." << endl;
 
-    vector<Transaction> transactions =
-        generateTransactions(users, 10000);
+    vector<Transaction> transactions = generateTransactions(users, 10000);
 
     saveTransactions(transactions);
 
