@@ -4,14 +4,15 @@
 #include "block.h"
 #include <set>
 
-struct State
-{
+struct State {
     std::vector<User> users;
     std::set<std::string> ids;
 };
 
 std::string pay(const Transaction& tx, State& state);
 
-Block createBlock(const Block& previous, const std::vector<Transaction>& pool,const State& state);
+Block createBlock(const Block& previous, const std::vector<Transaction>& pool, const State& state);
+
+bool acceptBlock(const Block& block, std::vector<Block>& chain, State& state);
 
 #endif
