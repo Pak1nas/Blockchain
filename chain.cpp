@@ -1,0 +1,67 @@
+#include "chain.h"
+
+using namespace std;
+
+int findUser(const vector<User>& users, const string& key){
+
+    for(int i = 0; i < (int)users.size(); i++){
+        if(users[i].public_key == key)
+            return i;
+    }
+
+    return -1;
+}
+
+string pay(const Transaction& tx, State& state){
+
+    int from = findUser(state.users, tx.sender);
+    int to = findUser(state.users, tx.receiver);
+
+    if(from == -1 || to == -1)
+        return "Nezinomas vartotojas";
+
+    if(from == to)
+        return "Tas pats vartotojas";
+
+    if(tx.amount <= 0)
+        return "Bloga suma";
+
+    if(tx.transaction_id != calculateTransactionID(tx))
+        return "Blogas ID";
+
+    if(state.ids.count(tx.transaction_id))
+        return "Pakartotas ID";
+
+    if(state.users[from].balance < tx.amount)
+        return "Nepakanka lesu";
+
+    if(state.users[to].balance > INT64_MAX - tx.amount)
+        return "Perpildymas";
+
+    state.users[from].balance -= tx.amount;
+    state.users[to].balance += tx.amount;
+    state.ids.insert(tx.transaction_id);
+
+    return "";
+}
+
+Block createBlock(const Block& previous, const vector<Transaction>& pool,
+                  const State& state){
+
+    State temp = state;
+    Block block;
+    block.prev_hash = calculateBlockHash(previous);
+    block.timestamp = previous.timestamp + 1;
+
+    for(const Transaction& tx : pool){
+
+        if(pay(tx, temp) == "")
+            block.transactions.push_back(tx);
+
+        if(block.transactions.size() == 100)
+            break;
+    }
+
+    block.tx_root = calculateRoot(block.transactions);
+    return block;
+}
