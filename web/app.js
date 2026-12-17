@@ -35,6 +35,8 @@ function short(a){return a.slice(0,6)+'…'+a.slice(-4);}
 function ask(method,params=[]){return wallet.request({method,params});}
 function errorText(e){
   if(e.code===4001 || e.code==='ACTION_REJECTED') return 'Veiksmas atšauktas piniginėje.';
+  if(e.code==='TIMEOUT') return 'Patvirtinimas užtruko. Prieš kartodamas patikrink piniginės istoriją ir atnaujink būseną.';
+  if(e.code==='INSUFFICIENT_FUNDS') return 'Šiai paskyrai trūksta vietinio ETH. Patikrink įvestus adresus.';
   if(e.code==='CALL_EXCEPTION') return 'Sutartis atmetė veiksmą. Patikrink teises, terminą ir duomenis.';
   return e.shortMessage || e.message || 'Nepavyko pasiekti piniginės.';
 }
@@ -56,8 +58,21 @@ async function connect(){
   }catch(e){message(errorText(e),true);}
 }
 
+function textArgument(input){
+  const value=input.value.trim();
+  if(!value) throw Error('Įrašyk tekstą prieš patvirtindamas veiksmą.');
+  if(new TextEncoder().encode(value).length>200) throw Error('Tekstas viršija 200 UTF-8 baitų.');
+  return [value];
+}
+function percentArgument(input){
+  if(!/^([0-9]{1,2}|100)$/.test(input.value)) throw Error('Įvesk sveiką procentą nuo 0 iki 100.');
+  return [Number(input.value)];
+}
+
 async function send(account,method,args){
   if(busy) return;
+  let values;
+  try{values=args();}catch(e){message(e.message,true);return;}
   busy=true;
   $('actions').querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
@@ -65,9 +80,11 @@ async function send(account,method,args){
     provider.pollingInterval=350;
     if(Number(await ask('eth_chainId'))!==31337) throw Error('Pasirink vietinį tinklą.');
     const signer=await provider.getSigner(account);
+    if((await ask('eth_accounts'))[0]?.toLowerCase()!==account.toLowerCase())
+      throw Error('Pasikeitė paskyra. Patikrink aktyvų adresą.');
     if(await provider.getCode(config.address)==='0x') throw Error('Šiame tinkle sutarties nėra. Perkrauk puslapį.');
     message('Patvirtink veiksmą MetaMask piniginėje…');
-    const tx=await read.connect(signer)[method](...args());
+    const tx=await read.connect(signer)[method](...values);
     message('Išsiųsta. Laukiama patvirtinimo… '+short(tx.hash));
     const receipt=await local.waitForTransaction(tx.hash,1,60000);
     if(!receipt || receipt.status!==1) throw Error('Transakcija neįvykdyta.');
@@ -90,6 +107,10 @@ function drawActions(s,role,account,credit,price,late){
   function field(label,placeholder){
     const input=add(add(fields,'label',label),'input','');
     input.placeholder=placeholder;
+    if(s!==4){
+      const size=add(fields,'small','0 / 200 baitų');
+      input.oninput=()=>{size.textContent=new TextEncoder().encode(input.value.trim()).length+' / 200 baitų';};
+    }
     return input;
   }
   if(role===0 && s===0) button('Rezervuoti '+eth(price),'fund',()=>[{value:price}]);
@@ -97,14 +118,14 @@ function drawActions(s,role,account,credit,price,late){
   if(role===1 && s===1) button('Priimti darbą','accept');
   if(role===1 && s===2 && !late){
     const input=field('Rezultato žyma','Pvz., Maketas v1');
-    button('Pateikti darbą','submit',()=>[input.value.trim()]);
+    button('Pateikti darbą','submit',()=>textArgument(input));
   }
   if(role===0 && s===2 && late) button('Susigrąžinti atlygį','refundLate');
   if(role===0 && s===3){
     button('Patvirtinti darbą','approve');
     if(!late){
       const input=field('Priežastis, jei pradedi ginčą','Pvz., Trūksta meniu');
-      button('Pradėti ginčą','dispute',()=>[input.value.trim()],true);
+      button('Pradėti ginčą','dispute',()=>textArgument(input),true);
     }
   }
   if(role===1 && s===3 && late) button('Paskirti sau atlygį','claimLate');
@@ -113,7 +134,7 @@ function drawActions(s,role,account,credit,price,late){
   if(role===2 && s===4 && !late){
     const input=field('Vykdytojo dalis procentais (0–100)','65');
     input.type='number'; input.min=0; input.max=100;
-    button('Paskirstyti atlygį','resolve',()=>[input.value]);
+    button('Paskirstyti atlygį','resolve',()=>percentArgument(input));
   }
   if(credit>0n) button('Atsiimti '+eth(credit),'withdraw');
 }
@@ -184,7 +205,7 @@ async function refresh(){
   }
 }
 $('connect').onclick=connect;
-$('refresh').onclick=refresh;
-wallet?.on('accountsChanged',refresh);
-wallet?.on('chainChanged',refresh);
+$('refresh').onclick=()=>{message('');refresh();};
+wallet?.on('accountsChanged',()=>{message(''); refresh();});
+wallet?.on('chainChanged',()=>{message(''); refresh();});
 refresh();
