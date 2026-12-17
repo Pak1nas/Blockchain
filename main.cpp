@@ -1,33 +1,28 @@
+#include "chain.h"
 #include <iostream>
-#include "user.h"
-#include "hash.h"
-#include "transaction.h"
+#include <algorithm>
+#include <random>
 
 using namespace std;
 
 int main(){
 
-    vector<User> users = generateUsers(1000);
+    State state;
+    state.users = generateUsers(1000);
+    saveUsers(state.users);
 
-    saveUsers(users);
-
-    int64_t totalBalance = 0;
-
-    for(const User& user : users){
-        totalBalance += user.balance;
-    }
-
-    cout << "Vartotoju skaicius: " << users.size() << endl;
-
-    cout << "Pradine lesu suma: " << totalBalance << endl;
-
-    cout << "Generuojamos transakcijos..." << endl;
-
-    vector<Transaction> transactions = generateTransactions(users, 10000);
-
+    vector<Transaction> transactions = generateTransactions(state.users, 10000);
     saveTransactions(transactions);
 
-    cout << "Transakciju skaicius: " << transactions.size() << endl;
+    mt19937 gen(12345);
+    shuffle(transactions.begin(), transactions.end(), gen);
+
+    Block genesis = createGenesis();
+    Block block = createBlock(genesis, transactions, state);
+
+    cout << "Atrinkta: " << block.transactions.size() << endl;
+    cout << "Tx root: " << block.tx_root << endl;
+    cout << "Patvirtinta: " << state.ids.size() << endl;
 
     return 0;
 }
