@@ -1,75 +1,60 @@
 #include "block.h"
 #include "hash.h"
 
-#include <iostream>
-#include <ctime>
-#include <chrono>
-#include <stdexcept>
-
 using namespace std;
 
-string calculateTxRoot(
-    const vector<Transaction>& transactions)
-{
+string calculateRoot(const vector<Transaction>& transactions){
 
-    string duom;
+    string ids;
 
-    for(const Transaction& tx : transactions)
-    {
-
-        duom += tx.transaction_id;
+    for(const Transaction& tx : transactions){
+        ids += tx.transaction_id;
     }
+
+    return generateHash(ids);
+}
+
+string calculateBlockHash(const Block& block){
+
+    string duom = block.prev_hash + "|" +
+                  to_string(block.timestamp) + "|" +
+                  to_string(block.version) + "|" +
+                  block.tx_root + "|" +
+                  to_string(block.nonce) + "|" +
+                  to_string(block.difficulty);
 
     return generateHash(duom);
 }
 
-string serializeBlock(const Block& block)
-{
+Block createGenesis(){
 
-    return block.prev_hash + "|" + to_string(block.timestamp) + "|" + to_string(block.version) + "|" + block.tx_root + "|" + to_string(block.nonce) + "|" + to_string(block.difficulty);
+    Block block;
+    block.prev_hash = string(64, '0');
+    block.tx_root = calculateRoot(block.transactions);
+    block.difficulty = 0;
+
+    return block;
 }
 
-string calculateBlockHash(const Block& block)
-{
+bool checkPow(const Block& block){
 
-    return generateHash(serializeBlock(block));
-}
-
-Block createGenesisBlock()
-{
-
-    Block genesis;
-
-    genesis.prev_hash = string(64, '0');
-
-    genesis.timestamp = 0;
-
-    genesis.version = 1;
-
-    genesis.transactions = {};
-
-    genesis.tx_root = calculateTxRoot(genesis.transactions);
-
-    genesis.nonce = 0;
-
-    genesis.difficulty = 3;
-
-    genesis.hash = calculateBlockHash(genesis);
-
-    return genesis;
-}
-
-bool isValidProofOfWork(const Block& block)
-{
-
-    if(block.difficulty < 1 || block.difficulty > 64)
-    {
+    if(block.difficulty != 3){
         return false;
     }
 
-    string target(block.difficulty, '0');
+    string hash = calculateBlockHash(block);
 
-    string calculatedHash = calculateBlockHash(block);
+    return hash.substr(0, 3) == "000";
+}
 
-    return calculatedHash == block.hash &&  calculatedHash.substr(0, block.difficulty) == target;
+bool mineBlock(Block& block){
+
+    for(block.nonce = 0; block.nonce < 1000000; block.nonce++){
+
+        if(checkPow(block)){
+            return true;
+        }
+    }
+
+    return false;
 }
