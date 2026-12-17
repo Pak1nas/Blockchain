@@ -1,47 +1,111 @@
+#include "chain.h"
 #include <iostream>
-#include "user.h"
-#include "hash.h"
-#include "transaction.h"
+#include <algorithm>
+#include <random>
+#include <chrono>
 
 using namespace std;
 
+int64_t sumBalance(const vector<User>& users){
+
+    int64_t sum = 0;
+
+    for(const User& user : users)
+        sum += user.balance;
+
+    return sum;
+}
+
+void showBlock(const Block& block, int height, double seconds){
+
+    cout << "\nBlokas: " << height << endl;
+    cout << "Transakcijos: " << block.transactions.size() << endl;
+    cout << "Prev hash: " << block.prev_hash << endl;
+    cout << "Tx root: " << block.tx_root << endl;
+    cout << "Hash: " << calculateBlockHash(block) << endl;
+    cout << "Difficulty: " << block.difficulty << endl;
+    cout << "Nonce: " << block.nonce << endl;
+    cout << "Bandymai: " << block.nonce + 1 << endl;
+    cout << "Kasimo laikas: " << seconds << " s" << endl;
+}
+
 int main(){
 
-    vector<User> users = generateUsers(1000);
+    auto start = chrono::steady_clock::now();
+    State state;
+    state.users = generateUsers(1000);
+    saveUsers(state.users);
+    int64_t initial = sumBalance(state.users);
 
-    saveUsers(users);
+    vector<Transaction> pool = generateTransactions(state.users, 10000);
+    saveTransactions(pool);
+    size_t count = pool.size();
+    pool = createPool(pool, state);
+    size_t rejected = count - pool.size();
 
-    int64_t totalBalance = 0;
+    vector<Block> chain;
+    chain.push_back(createGenesis());
+    mt19937 gen(12345);
 
-    for(const User& user : users){
+    while(!pool.empty()){
 
-        totalBalance += user.balance;
+        shuffle(pool.begin(), pool.end(), gen);
+        Block block = createBlock(chain.back(), pool, state);
+
+        if(block.transactions.empty())
+            break;
+
+        auto miningStart = chrono::steady_clock::now();
+
+        if(!mineBlock(block)){
+            cout << "Pasiekta kasimo riba" << endl;
+            break;
+        }
+
+        chrono::duration<double> elapsed = chrono::steady_clock::now() - miningStart;
+
+        if(!acceptBlock(block, chain, state)){
+            cout << "Netinkamas blokas" << endl;
+            return 1;
+        }
+
+        showBlock(block, chain.size() - 1, elapsed.count());
+
+        vector<Transaction> remaining;
+
+        for(const Transaction& tx : pool){
+            if(!state.ids.count(tx.transaction_id))
+                remaining.push_back(tx);
+        }
+
+        pool = remaining;
     }
 
-    cout << "Vartotoju skaicius: " << users.size() << endl;
+    for(const Transaction& tx : pool){
+        State temp = state;
+        string reason = pay(tx, temp);
+        if(reason == "")
+            reason = "Pasiekta kasimo riba";
 
-    cout << "Pradine lesu suma: " << totalBalance << endl;
+        cout << "Liko " << tx.sequence << ": " << reason << endl;
+    }
 
+    int64_t finalSum = sumBalance(state.users);
+    chrono::duration<double> time = chrono::steady_clock::now() - start;
 
+    cout << "\nVartotojai: " << state.users.size() << endl;
+    cout << "Transakcijos: " << count << endl;
+    cout << "Priimta bloku: " << chain.size() - 1 << endl;
+    cout << "Itraukta: " << state.ids.size() << endl;
+    cout << "Atmesta: " << rejected << endl;
+    cout << "Liko: " << pool.size() << endl;
+    cout << "Pradine suma: " << initial << endl;
+    cout << "Galutine suma: " << finalSum << endl;
+    cout << "Laikas: " << time.count() << " s" << endl;
 
-    vector<Transaction> transactions =
-        generateTransactions(users, 10000);
-
-    saveTransactions(transactions);
-
-    cout << "Transakciju skaicius: " << transactions.size() << endl;
-
-    cout << "\nPirmoji transakcija:\n";
-
-    cout << "Siuntejas: " << transactions[0].sender << endl;
-
-    cout << "Gavejas: " << transactions[0].receiver << endl;
-
-    cout << "Suma: " << transactions[0].amount << endl;
-
-    cout << "Sequence: " << transactions[0].sequence << endl;
-
-    cout << "Transaction ID: " << transactions[0].transaction_id << endl;
+    if(initial != finalSum || state.ids.size() + pool.size() + rejected != count)
+        return 1;
 
     return 0;
 }
+
