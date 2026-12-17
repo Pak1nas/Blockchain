@@ -1,34 +1,75 @@
-#include <iostream>
-#include "user.h"
+#include "block.h"
 #include "hash.h"
-#include "transaction.h"
+
+#include <iostream>
+#include <ctime>
+#include <chrono>
+#include <stdexcept>
 
 using namespace std;
 
-int main(){
+string calculateTxRoot(
+    const vector<Transaction>& transactions)
+{
 
-    vector<User> users = generateUsers(1000);
+    string duom;
 
-    saveUsers(users);
+    for(const Transaction& tx : transactions)
+    {
 
-    int64_t totalBalance = 0;
-
-    for(const User& user : users){
-        totalBalance += user.balance;
+        duom += tx.transaction_id;
     }
 
-    cout << "Vartotoju skaicius: " << users.size() << endl;
+    return generateHash(duom);
+}
 
-    cout << "Pradine lesu suma: " << totalBalance << endl;
+string serializeBlock(const Block& block)
+{
 
-    cout << "Generuojamos transakcijos..." << endl;
+    return block.prev_hash + "|" + to_string(block.timestamp) + "|" + to_string(block.version) + "|" + block.tx_root + "|" + to_string(block.nonce) + "|" + to_string(block.difficulty);
+}
 
-    vector<Transaction> transactions =
-        generateTransactions(users, 10000);
+string calculateBlockHash(const Block& block)
+{
 
-    saveTransactions(transactions);
+    return generateHash(serializeBlock(block));
+}
 
-    cout << "Transakciju skaicius: " << transactions.size() << endl;
+Block createGenesisBlock()
+{
 
-    return 0;
+    Block genesis;
+
+    genesis.prev_hash = string(64, '0');
+
+    genesis.timestamp = 0;
+
+    genesis.version = 1;
+
+    genesis.transactions = {};
+
+    genesis.tx_root = calculateTxRoot(genesis.transactions);
+
+    genesis.nonce = 0;
+
+    genesis.difficulty = 3;
+
+    genesis.hash = calculateBlockHash(genesis);
+
+    return genesis;
+}
+
+bool isValidProofOfWork(const Block& block)
+{
+
+    if(block.difficulty < 1 || block.difficulty > 64)
+    {
+        return false;
+    }
+
+    string target(block.difficulty, '0');
+
+    string calculatedHash = calculateBlockHash(block);
+
+    return calculatedHash == block.hash &&  calculatedHash.substr(0, block.difficulty) == target;
 }
