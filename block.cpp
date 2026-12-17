@@ -16,12 +16,7 @@ string calculateRoot(const vector<Transaction>& transactions){
 
 string calculateBlockHash(const Block& block){
 
-    string duom = block.prev_hash + "|" +
-                  to_string(block.timestamp) + "|" +
-                  to_string(block.version) + "|" +
-                  block.tx_root + "|" +
-                  to_string(block.nonce) + "|" +
-                  to_string(block.difficulty);
+    string duom = block.prev_hash + "|" + to_string(block.timestamp) + "|" + to_string(block.version) + "|" + block.tx_root + "|" + to_string(block.nonce) + "|" + to_string(block.difficulty);
 
     return generateHash(duom);
 }
