@@ -3,6 +3,7 @@
 
 #include "block.h"
 #include <set>
+#include <random>
 
 struct State {
     std::vector<User> users;
@@ -16,6 +17,8 @@ std::string pay(const Transaction& tx, State& state);
 Block createBlock(const Block& previous, const std::vector<Transaction>& pool, const State& state);
 
 bool acceptBlock(const Block& block, std::vector<Block>& chain, State& state);
+
+std::vector<Block> createCandidates(const Block& previous, std::vector<Transaction> pool, const State& state, std::mt19937& gen);
 
 #endif
 
