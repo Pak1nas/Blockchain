@@ -108,7 +108,9 @@ function drawActions(s,role,account,credit,price,late){
     }
   }
   if(role===1 && s===3 && late) button('Paskirti sau atlygį','claimLate');
-  if(role===2 && s===4){
+  if(s===4 && late && (role===0 || role===1))
+    button('Padalyti po lygiai','closeDispute');
+  if(role===2 && s===4 && !late){
     const input=field('Vykdytojo dalis procentais (0–100)','65');
     input.type='number'; input.min=0; input.max=100;
     button('Paskirstyti atlygį','resolve',()=>[input.value]);
@@ -146,6 +148,7 @@ async function refresh(){
     let hint=hints[s];
     if(late && s===2) hint='Terminas baigėsi. Užsakovas gali susigrąžinti lėšas.';
     if(late && s===3) hint='Peržiūros laikas baigėsi. Vykdytojas gali pasiimti atlygį.';
+    if(s===4 && late) hint='Tarpininko terminas baigėsi. Užsakovas arba vykdytojas gali padalyti atlygį po lygiai.';
     if(balance===0n && s>=5) hint='Visos lėšos išmokėtos.';
     if(!account) hint='Prijunk MetaMask, kad galėtum atlikti veiksmus.';
     else if(!valid) hint='Piniginėje pasirink TaskPort Local. Čia rodomi vietinės sutarties duomenys.';
