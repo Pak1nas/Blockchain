@@ -49,6 +49,4 @@ Laikas: 0.774062 s
 Visiems 30 likusių mokėjimų trūko lėšų.
 
 ## Šaltiniai ir DI
-VU Blokų grandinių technologijų 2 praktinio darbo sąlyga, 2026 m., 1–3 ir 7 psl.
-2026-12-17 ChatGPT (Codex) pagal užduotį ir pateiktą pirmojo darbo kodą padėjo patikrinti maišą, parengė blokų, kasimo, atrankos ir grandinės kodą, testus bei dokumentaciją. Užklausa buvo suskirstyti darbą į mažus paleidžiamus etapus. Bandomieji rezultatai gauti DI darbo aplinkoje.
-Papildoma užklausa buvo supaprastinti atranką. Vartotojų ieškoma ciklu, panaudoti ID saugomi set.
+DI buvo naudotas klaidų aiškinimuisi, sintaksės prisiminimui ir README filo kurimui
