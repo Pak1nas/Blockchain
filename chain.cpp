@@ -65,3 +65,29 @@ Block createBlock(const Block& previous, const vector<Transaction>& pool,
     block.tx_root = calculateRoot(block.transactions);
     return block;
 }
+
+bool acceptBlock(const Block& block, vector<Block>& chain, State& state){
+
+    if(chain.empty() || block.prev_hash != calculateBlockHash(chain.back()))
+        return false;
+
+    if(block.version != 1 || block.difficulty != 3 || !checkPow(block))
+        return false;
+
+    if(block.transactions.empty() || block.transactions.size() > 100)
+        return false;
+
+    if(block.tx_root != calculateRoot(block.transactions))
+        return false;
+
+    State temp = state;
+
+    for(const Transaction& tx : block.transactions){
+        if(pay(tx, temp) != "")
+            return false;
+    }
+
+    chain.push_back(block);
+    state = temp;
+    return true;
+}
