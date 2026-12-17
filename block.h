@@ -1,88 +1,26 @@
-#include "block.h"
-#include "hash.h"
+#ifndef BLOCK_H
+#define BLOCK_H
 
-using namespace std;
+#include "transaction.h"
 
-string toBytes(const string& hex){
+struct Block {
 
-    string bytes;
-    for(size_t i = 0; i < hex.size(); i += 2){
-        int value = stoi(hex.substr(i, 2), nullptr, 16);
-        bytes += char(value);
-    }
-    return bytes;
-}
+    std::string prev_hash;
+    uint64_t timestamp = 0;
+    int version = 1;
+    std::string tx_root;
+    uint64_t nonce = 0;
+    int difficulty = 3;
 
-string calculateRoot(const vector<Transaction>& transactions){
+    std::vector<Transaction> transactions;
+};
 
-    if(transactions.empty())
-        return generateHash("");
+std::string calculateRoot(const std::vector<Transaction>& transactions);
+std::string calculateBlockHash(const Block& block);
+Block createGenesis();
 
-    vector<string> level;
-    for(const Transaction& tx : transactions){
-        if(tx.transaction_id.size() != 64)
-            return "";
-        if(tx.transaction_id.find_first_not_of("0123456789ABCDEF") != string::npos)
-            return "";
-        level.push_back(tx.transaction_id);
-    }
+bool mineBlock(Block& block);
+bool checkPow(const Block& block);
 
-    while(level.size() > 1){
-
-        if(level.size() % 2 == 1)
-            level.push_back(level.back());
-
-        vector<string> nextLevel;
-
-        for(size_t i = 0; i < level.size(); i += 2){
-            string left = toBytes(level[i]);
-            string right = toBytes(level[i + 1]);
-            nextLevel.push_back(generateHash(left + right));
-        }
-
-        level = nextLevel;
-    }
-
-    return level[0];
-}
-
-string calculateBlockHash(const Block& block){
-
-    string duom = block.prev_hash + "|" + to_string(block.timestamp) + "|" + to_string(block.version) + "|" + block.tx_root + "|" + to_string(block.nonce) + "|" + to_string(block.difficulty);
-
-    return generateHash(duom);
-}
-
-Block createGenesis(){
-
-    Block block;
-    block.prev_hash = string(64, '0');
-    block.tx_root = calculateRoot(block.transactions);
-    block.difficulty = 0;
-
-    return block;
-}
-
-bool checkPow(const Block& block){
-
-    if(block.difficulty != 3){
-        return false;
-    }
-
-    string hash = calculateBlockHash(block);
-
-    return hash.substr(0, 3) == "000";
-}
-
-bool mineBlock(Block& block){
-
-    for(block.nonce = 0; block.nonce < 1000000; block.nonce++){
-
-        if(checkPow(block)){
-            return true;
-        }
-    }
-
-    return false;
-}
+#endif
 
