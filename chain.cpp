@@ -148,3 +148,39 @@ vector<Block> createCandidates(const Block& previous, vector<Transaction> pool, 
 
     return candidates;
 }
+
+int findWinner(vector<Block>& candidates, vector<int>& attempts){
+
+    if(candidates.size() != 5)
+        return -1;
+
+    attempts.assign(candidates.size(), 0);
+    int budget = 500;
+    int total = 0;
+
+    while(total < 1000000){
+
+        for(int i = 0; i < (int)candidates.size(); i++){
+
+            Block& block = candidates[i];
+
+            for(int j = 0; j < budget; j++){
+
+                if(total == 1000000)
+                    return -1;
+
+                attempts[i]++;
+                total++;
+
+                if(checkPow(block))
+                    return i;
+
+                block.nonce++;
+            }
+        }
+
+        budget *= 2;
+    }
+
+    return -1;
+}
