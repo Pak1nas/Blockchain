@@ -1,18 +1,15 @@
 @echo off
 cd /d "%~dp0"
-set "PY=py -3"
-where py >nul 2>nul || set "PY=python"
-if not exist ".venv\Scripts\python.exe" %PY% -m venv .venv
-if not exist ".venv\Scripts\python.exe" goto failed
-set "P=.venv\Scripts\python.exe"
-"%P%" build.py || goto failed
-"%P%" test_offline.py || goto failed
-"%P%" setup_core.py || goto failed
-"%P%" lab.py --hold || goto failed
-echo Done. Open results\ATASKAITA.md
-pause
+where npm.cmd >nul 2>nul || goto missing
+if not exist "node_modules\solc\index.js" call npm.cmd ci
+if errorlevel 1 goto failed
+call npm.cmd test
+if errorlevel 1 goto failed
+call npm.cmd start
+if errorlevel 1 goto failed
 exit /b 0
+:missing
+echo Install Node.js 24 and open a new terminal.
 :failed
-echo Check the error above. See README.md.
 pause
 exit /b 1

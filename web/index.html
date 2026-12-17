@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskPort · Darbo užsakymas</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav>
+<strong><i>↗︎</i>TaskPort</strong>
+<span id="network">Vietinis tinklas</span>
+<button id="connect">Prijungti MetaMask</button>
+</nav></header>
+<main>
+<div class="line"><b>Darbo užsakymas</b><span id="role">Stebėtojas</span></div>
+<section class="hero">
+<svg viewBox="0 0 360 260" aria-hidden="true">
+<defs>
+<pattern id="grid" width="48" height="28" patternUnits="userSpaceOnUse"><path d="M0 0L48 28M0 28L48 0" fill="none" stroke="#ffffff" opacity=".19"/></pattern>
+<g id="card"><path d="M52 119v12l129 75 129-75v-12" fill="#162686" stroke="#829eff"/>
+<path d="M52 119l129-75 129 75-129 75z" stroke="#bed1ff"/></g>
+</defs>
+<rect width="360" height="260" fill="url(#grid)"/>
+<use href="#card" y="46" fill="#293dcb"/>
+<use href="#card" y="10" fill="#6078ff"/>
+<use href="#card" y="-26" fill="#d5ff78"/>
+<path d="M137 91l34 19 53-32" fill="none" stroke="#1b2f99" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div class="tag" id="stage">Kraunama…</div>
+<h1 id="title">Sutarties duomenys</h1>
+<div class="numbers">
+<div>Atlygis<b id="price">–</b></div>
+<div>Sutartyje<b id="balance">–</b></div>
+<div>Galiu atsiimti<b id="credit">–</b></div>
+</div></section>
+<div class="columns">
+<div>
+<section class="box">
+<h2 id="heading">Veiksmai</h2>
+<p id="hint">Jungiamasi prie vietinio mazgo.</p>
+<div id="fields"></div>
+<div id="actions"></div>
+<p id="status" role="status"></p>
+</section>
+<section class="box">
+<h2>Dalyviai</h2>
+<div id="actors"></div>
+</section>
+</div>
+<section class="box">
+<h2>Darbo eiga</h2>
+<ol id="progress"></ol>
+<div id="details"></div>
+</section>
+</div>
+<footer><span>Sutartis</span> <code id="address"></code><button id="refresh">↻ Atnaujinti</button></footer>
+</main>
+<script type="module" src="/app.js"></script>
+</body></html>
