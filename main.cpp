@@ -49,8 +49,10 @@ int main(){
 
     while(!pool.empty()){
 
-        shuffle(pool.begin(), pool.end(), gen);
-        Block block = createBlock(chain.back(), pool, state);
+        vector<Block> candidates = createCandidates(chain.back(), pool, state, gen);
+        cout << "Kandidatu: " << candidates.size() << endl;
+
+        Block block = candidates[0];
 
         if(block.transactions.empty())
             break;
