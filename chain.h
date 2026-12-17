@@ -20,5 +20,7 @@ bool acceptBlock(const Block& block, std::vector<Block>& chain, State& state);
 
 std::vector<Block> createCandidates(const Block& previous, std::vector<Transaction> pool, const State& state, std::mt19937& gen);
 
+int findWinner(std::vector<Block>& candidates, std::vector<int>& attempts);
+
 #endif
 
