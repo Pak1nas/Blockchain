@@ -37,3 +37,5 @@ footer{padding:20px 0 32px;flex-wrap:wrap;font-size:13px}#refresh{margin-left:au
 .columns{display:block}.hero{padding:22px 18px}.hero svg{height:auto;width:37%;right:-3%;top:6%}h1{width:80%;font-size:23px;position:relative}
 .numbers{justify-content:space-between}.numbers div{font-size:11px;padding:0 7px}.numbers b{font-size:14px}.line b{font-size:16px}
 .line{margin-top:16px}.box{margin-top:12px}footer{gap:7px}footer code{font-size:11px}#refresh{margin:8px 0}}
+
+#fields small{display:block;margin:-9px 0 15px;text-align:right}#actions:empty{display:none}
