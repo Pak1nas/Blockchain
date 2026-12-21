@@ -1,117 +1,183 @@
-# Supaprastinta blokų grandinė v0.3
+# 4 darbas. TaskPort · dizaino darbų užsakymas
 
-Programa sugeneruoja 1 000 vartotojų ir 10 000 mokėjimų. Vienam grandinės aukščiui paruošia penkis blokus ir priima vieną. Viskas vyksta viename procese.
+Užsakovas nori gauti mobiliosios programėlės maketą, o dizaineris prieš pradėdamas darbą nori matyti rezervuotą atlygį. Sutartis saugo vieno užsakymo 120000000000000000 wei (0,12 vietinio ETH). Trys skirtingi adresai ir kaina nustatomi diegiant. Nuliniai bei sutampantys adresai atmetami.
+
+## Versijos
+
+| Versija | Galimybės | Sutarties testai |
+| --- | --- | ---: |
+| 4.1 (v0.1) | Išmanioji sutartis ir jos testai be svetainės | 2/2 |
+| 4.2 (v0.2) | Svetainė, „MetaMask“ ir operacijų sąnaudų matavimas | 9/9 |
+| 4.3 (v0.3) | Įvesties tikrinimas ir ginčo užbaigimas tarpininkui neatsakius per 7 paras | 11/11 |
+
+## Greitas paleidimas „Windows“ sistemoje
+
+Įdiekite „Node.js“ 24 su npm. Pataisytos 4.3 versijos aplanke pasirinkite vieną komandą.
+
+- `.\test.cmd` paleidžia testus.
+- `.\run.cmd` paleidžia peržiūrą su vietinėmis paskyromis.
+- `.\wallet.cmd` paleidžia demonstraciją su „MetaMask“.
+
+Svetainę atverkite adresu http://127.0.0.1:5173/. Jei terminale rodoma `EADDRINUSE`, prieš kitą paleidimą sustabdykite ankstesnį „TaskPort“ procesą su Ctrl+C. Kaskart paleidus iš naujo sukuriama nauja vietinė grandinė. Jei rodoma klaida `4100`, patikrinkite, ar svetainei suteikta prieiga prie pasirinktos paskyros, ir prijunkite ją iš naujo.
+
+## Dalyviai ir taisyklės
+
+1. Užsakovas rezervuoja tikslią sumą. Kol vykdytojas nepriėmė darbo, užsakovas gali atšaukti užsakymą ir atsiimti visą sumą.
+2. Vykdytojas priima užduotį ir per 3 paras pateikia rezultato žymą (1–200 UTF-8 baitų). Nuo termino pabaigos užsakovas gali susigrąžinti atlygį.
+3. Po pateikimo užsakovas gali patvirtinti rezultatą arba per 2 paras pradėti ginčą. Laiku nesulaukęs reakcijos, vykdytojas pats paskiria sau visą atlygį. Laikas vertinamas pagal bloko timestamp. Termino veiksmus reikia iškviesti.
+4. Ginčą sprendžia iš anksto sutartas tarpininkas. Jis skiria vykdytojui 0–100 procentų, likutis tenka užsakovui. Pinigų tarpininkas negauna.
+5. Baigus paskirstymą kiekvienas pasiima tik savo dalį. Sutartis prieš pervedimą išvalo kreditą. Nepavykus pervedimui EVM atkuria būseną. Įvykiai Changed, Allocated ir Withdrawn žymi etapus, paskirstymą ir išmokėjimą.
+
+Šis modelis numato kūrybinio darbo peržiūrą, darbo ir peržiūros terminus ir dalinį apmokėjimą kilus ginčui. Rezultato kokybę vertina žmonės. Sutartis negali nustatyti, ar žyma atitinka tikrą failą. Neišsaugokite konfidencialios informacijos, nes tekstai matomi grandinėje. Jei per 7 paras nuo ginčo pradžios tarpininkas neatsako, užsakovas arba vykdytojas gali užbaigti ginčą lygiomis dalimis. Tarpininkas po termino spręsti nebegali. Jei nė vienas dalyvis nepateikia reikiamos transakcijos, būsena pati nepasikeičia.
+
+## Sekų diagrama
+
+```mermaid
+sequenceDiagram
+    participant A as Užsakovas
+    participant S as TaskPort
+    participant B as Vykdytojas
+    participant J as Tarpininkas
+    A->>S: fund · 0,12 ETH
+    alt Atšaukta prieš priėmimą
+        A->>S: cancel
+        A->>S: withdraw
+        S-->>A: Grąžinimas
+    else Darbas priimtas
+        B->>S: accept
+        alt Praleistas pateikimo terminas
+            A->>S: refundLate
+        else Pateikta laiku
+            B->>S: submit
+            alt Patvirtinta
+                A->>S: approve
+            else Ginčas
+                A->>S: dispute
+                alt Per 7 paras
+                    J->>S: resolve
+                else Tarpininkas neatsako
+                    A->>S: closeDispute
+                    Note over S,B: Gali kviesti ir vykdytojas
+                end
+            else Baigėsi peržiūra
+                B->>S: claimLate
+            end
+        end
+        opt Paskirta dalis užsakovui
+            A->>S: withdraw
+            S-->>A: Grąžinta dalis
+        end
+        opt Paskirta dalis vykdytojui
+            B->>S: withdraw
+            S-->>B: Atlygis
+        end
+    end
+```
+
+Iki išmokėjimo ETH saugomas sutartyje. Paskirstymas suteikia teisę į išmoką, o withdraw perveda ETH į kviečiančią paskyrą.
 
 ## Paleidimas
 
-Reikia C++17 ir standartinės bibliotekos. PowerShell komandas vykdykite projekto aplanke. Jei g++ nėra PATH, vietoje g++ naudokite `& "C:\Program Files\CodeBlocks\MinGW\bin\g++.exe"`.
-
-Visas rinkinys perrašo pradinius duomenis data/users.csv ir data/transactions.csv.
+Bandyta Linux su Node.js 24.24.0, npm 11.21.3, Solidity 0.8.28, Ganache 7.9.2, ethers 6.13.5. EVM Shanghai, optimizatorius 200. Windows PowerShell naudokite Node.js 24.x su npm. Komandas vykdykite ten, kur yra package.json.
 
 ```powershell
-g++ -std=c++17 -O2 main.cpp hash.cpp user.cpp transaction.cpp block.cpp chain.cpp -o blockchain.exe
-.\blockchain.exe
+npm.cmd ci
+npm.cmd test
+npm.cmd start
 ```
 
-Mažas pavyzdys ir testai turi atskirą main funkciją. Kompiliuokite be -DNDEBUG.
+Terminale paeiliui įrašykite tris skirtingus viešus 0x adresus. Naudokite tik vietiniam bandymui skirtas paskyras. Scenarijus paleidžia vietinę grandinę, kiekvienai paskyrai perveda po 10 bandomųjų ETH, sukompiliuoja ir įdiegia sutartį, įrašo deployment.json. Jokios atkūrimo frazės ar privačių raktų nereikia. RPC http://127.0.0.1:8545, chain ID 31337, valiuta ETH. Vietinis tinklas veikia tik kol atidarytas terminalas. Ctrl+C ir pakartotinis paleidimas sukuria naują tuščią grandinę. Po perkrovimo atnaujinkite naršyklės puslapį. Jei senos paskyros MetaMask prisimena ankstesnį nonce, naudokite naujas laboratorines paskyras.
 
-```powershell
-g++ -std=c++17 -O2 test.cpp hash.cpp user.cpp transaction.cpp block.cpp chain.cpp -o check.exe
-.\check.exe
-```
+`npm.cmd run preview` parenka automatines vietinio mazgo paskyras. Jos tinka automatiniams bandymams. Interaktyviai demonstracijai per MetaMask naudokite start. Įspėjimas apie µWS ir perėjimą prie Node.js realizacijos bandymams nesutrukdė.
 
-Testuose A, B ir C turi po 100. A siunčia B 70 ir C 60. Jei pirmas mokėjimas skirtas B, A lieka 30. Jei pirmas skirtas C, A lieka 40. Antram mokėjimui lėšų neužtenka. Testų metu atmetimo pranešimai yra laukiami. Sėkminga pabaiga yra „Visi testai OK“.
+## Patikra ir šaltiniai
 
-## Duomenys
+v0.1 testai patikrina sėkmingą eigą, pakartotinį išmokėjimą ir svetimos paskyros bandymą priimti darbą. Praėjo 2 iš 2.
 
-Vartotojo vardas yra User ir jo numeris. Vardo maiša yra imituojamas public_key. Balansas yra sveikasis skaičius nuo 100 iki 1 000 000. Vartotojams ir maišymui naudojami atskiri mt19937 generatoriai su seed 12345, mokėjimams 54321. Skirtingos standartinės bibliotekos gali sugeneruoti kitą seką. Abu CSV įrašomi prieš vykdymą.
+VU 4 praktinio darbo sąlyga, 2026 m. [Solidity](https://docs.soliditylang.org/en/latest/), [ethers](https://docs.ethers.org/v6/), [Ganache](https://github.com/trufflesuite/ganache), [MetaMask](https://docs.metamask.io/wallet/reference/provider-api/), [Ethereum gas](https://ethereum.org/en/developers/docs/gas/).
 
-Naudojama [pirmojo darbo maiša, cb63351]. Rezultatas yra 64 didieji hex simboliai. Tekstas koduojamas UTF-8 be eilutės pabaigos. Skaičiai dešimtainiai be papildomų nulių.
+DI įrankiai buvo naudoti dokumentacijos kurimui bei saltinių radimui.
 
-- Transakcijos ID gaunamas iš `sender|receiver|amount|sequence`. Numeris unikalus sugeneruotame rinkinyje. ID nepatvirtina siuntėjo tapatybės.
-- Antraštės tvarka yra `prev_hash|timestamp|version|tx_root|nonce|difficulty`. Genesis turi 64 nulius vietoje ankstesnės maišos, tuščios įvesties šaknį, formato versiją 1, laiką, nonce ir difficulty lygius 0. Jam PoW netaikomas. Modelio laikas didėja po sekundę.
-- Merkle lapai yra ID bloko tvarka. Poros ID dekoduojami į baitus ir sujungiami iš kairės į dešinę. Jų maiša yra kito lygio mazgas. Neporinis mazgas dubliuojamas. Vienas lapas jau yra šaknis.
+## MetaMask ir svetainė nuo v0.2
 
-## Atranka ir kasimas
+1. Įdiekite naršyklės MetaMask plėtinį ir paruoškite 3 atskiras testines paskyras. Nukopijuokite kiekvienos viešą adresą. Patogu jas pavadinti U, V, T. Nesiųskite tikro ETH.
+2. Paleiskite aukščiau nurodytas komandas arba dukart spustelėkite windows.cmd. Kai terminalas paprašys, įklijuokite po vieną adresą ir spauskite Enter. Pirma U, tada V, tada T. Kol vyksta demonstracija, palikite terminalą atidarytą.
+3. Atverkite http://127.0.0.1:5173 tame pačiame kompiuteryje. Pasirinkite „Prijungti MetaMask“ ir leiskite svetainei matyti visas tris paskyras. Patvirtinkite vietinį tinklą TaskPort Local. Jei reikia, pridėkite jį ranka pagal aukščiau pateiktą RPC, ID ir ETH simbolį. Jei tokiu pačiu ID jau turite tinklą, patikrinkite jo RPC.
+4. Adresas ir ABI po diegimo perduodami per /deployment.json. Sąsaja duomenis skaito per vietinį RPC. Rašymui naudoja EIP-1193 teikėją ir aktyvią piniginę. Po operacijos laukiama kvito. Kitame lange atlikus veiksmą galima paspausti „Atnaujinti“. Paskyra keičiama pačiame plėtinyje.
+5. Vienoje sutartyje yra vienas užsakymas. Kiekvieną nepriklausomą scenarijų pradėkite nauju paleidimu. Jei norite išbandyti kelis scenarijus išlaikydami tą pačią grandinę, naudokite atskirų sutarčių automatinius testus.
 
-Fondas atmeta klaidingus duomenis bei dublikatus ir parodo priežastį. Kiekvienas kandidatas gauna tų pačių balansų ir patvirtintų ID kopiją. Iš naujo sumaišius fondą, atrenkama iki 100 mokėjimų. Laikinoje kopijoje kiekvienas mokėjimas iškart pakeičia balansus. Jei pinigų trūksta, mokėjimas lieka fonde. Kai nieko nebegalima atrinkti, programa sustoja.
+| Veiksmas | Solidity funkcija | Leidimas |
+|---|---|---|
+| Rezervuoti | fund | U, tiksliai 0,12 ETH |
+| Atšaukti | cancel | U iki priėmimo |
+| Priimti | accept | V po rezervavimo |
+| Pateikti | submit | V per 3 paras |
+| Patvirtinti | approve | U po pateikimo |
+| Ginčyti | dispute | U per 2 paras |
+| Paskirstyti | resolve | T per 7 paras nuo ginčo pradžios |
+| Padalyti po lygiai | closeDispute | U arba V praėjus 7 paroms |
+| Susigrąžinti | refundLate | U pasibaigus darbo terminui |
+| Paskirti sau | claimLate | V pasibaigus peržiūrai |
+| Atsiimti | withdraw | Paskyra su teigiamu kreditu |
 
-Kandidatai tikrinami eilės tvarka nuo 1 iki 5. Pirmame rate kiekvienas gauna iki 500 bandymų, paskui riba dvigubėja. Tęsiama nuo kito nonce. Vienam aukščiui skiriama iki 1 000 000 bendrų bandymų. Laimi pirmas suradęs antraštės maišą su prefiksu 000. Nepasiekto kandidato bandymų skaičius yra 0. Išnaudojus ribą programa sustoja.
+### Demonstracijos planas ir rankinė patikra
 
-Prieš priimant tikrinama ankstesnė maiša, versija, transakcijų skaičius, Merkle šaknis, sudėtingumas 3, perskaičiuotas PoW ir visi mokėjimai eilės tvarka. Tik tada pakeičiami balansai ir pašalinami laimėtojo mokėjimai. Mokesčių ir atlygių nėra. Visi kandidatai naudoja vieno proceso būseną. P2P konsensusui trūksta nepriklausomų mazgų, pranešimų tinklu ir grandinės šakų pasirinkimo.
+„Windows 11“ su „MetaMask“ patvirtintas 0,12 ETH rezervavimas 5 bloke. Operacija sunaudojo 47 746 gas. Sutartyje buvo 0,12 ETH, o užsakovas tuo metu galėjo atsiimti 0 ETH. Likusių veiksmų patikra su plėtiniu neužfiksuota. Toliau pateikti demonstracijos scenarijai.
 
-## Patikra
+- U pradeda rezervavimą, MetaMask lange atmeta operaciją. Rodoma atšaukimo žinutė ir lieka 0 ETH.
+- U patvirtina mokėjimą. Pasirinkus V atsiranda priėmimo mygtukas. T šiuo metu jokio paskirstymo atlikti negali.
+- V priima ir pateikia „Maketas v1“. U patvirtina. V atsiima 0,12 ETH. Likutis sutartyje 0.
+- Naujas paleidimas. U rezervuoja, atšaukia ir atsiima visą sumą.
+- Naujas paleidimas. U rezervuoja, V priima ir pateikia darbą, U pradeda ginčą, T nurodo 65. V atsiima 0,078 ETH, U atsiima 0,042 ETH.
+- Perjungus tinklą rodoma klaida ir išjungiami rašymo veiksmai. Grįžus į 31337 jie atkuriami.
 
-Bandomasis vykdymas Linux, GCC 14.2.0, -O2. Laikas apima konsolės išvestį. Tai vieno paleidimo pavyzdys.
+### Ekranvaizdžiai
 
-| Testas | Rezultatas |
-|---|---|
-| 1, 2, 3, 5 lapai, turinio ir tvarkos keitimas | Praėjo |
-| Nežinomas gavėjas, tas pats dalyvis, 0, neigiama suma, pakeistas ID | Praėjo |
-| Pakartotas ID, lėšų trūkumas, perpildymas | Praėjo |
-| Nepilnas blokas, pakeistas turinys, šaknis, prev_hash, versija, PoW ir difficulty | Praėjo |
-| Penki kandidatai, vienas patvirtinimas, balansų patikra | Praėjo |
+Chromium ir vietinė sutartis. Paskyrų pasirinkimas bei atmetimas automatizuoti su bandomuoju EIP-1193 teikėju, susietu su Ganache. Tai programos ekranai be tikro plėtinio lango.
 
-```text
-Kandidatu bandymai: 500 500 285 0 0 
-Laimejo kandidatas: 3
+![Rezervavimas](docs/pradzia.png)
+![Pateikimas](docs/darbas.png)
+![Ginčas](docs/gincas.png)
 
-Blokas: 1
-Transakcijos: 100
-Prev hash: 4BC74B260491F8A6EFBB70A5A91A6B0D513F494169ED6038AF6EADC75C36E2F9
-Tx root: E2F7A63D4D6076DED853EF6BE493E462D57393564AF5684B2F015E87D0D55B2A
-Hash: 0009658E095856E7C25F9D402F8C211E148D0A477FD39274537CB53C57945102
-Difficulty: 3
-Nonce: 284
-Laimetojo bandymai: 285
-Visu kandidatu kasimo laikas: 0.00173721 s
+[390 px pločio telefono vaizdas](docs/telefonas.png)
 
-Vartotojai: 1000
-Transakcijos: 10000
-Priimta bloku: 100
-Itraukta: 9969
-Atmesta: 0
-Liko: 31
-Pradine suma: 506867023
-Galutine suma: 506867023
-Laikas: 2.04305 s
-```
+v0.2 praėjo 9 iš 9 sutarties testų. Be pradinių testų tikrinti netinkami dalyviai, sumos, duomenys, tvarka, grąžinimas, ginčas ir abiejų terminų pabaiga. Chromium per vietinį RPC patvirtinta pagrindinė eiga, ginčas su dviem išmokomis ir atšaukimas. Taip pat imituotas netinkamas tinklas bei piniginės atsisakymas. DI pagalba apėmė sąsajos, automatinių testų ir analizės rengimą.
 
-Visiems 31 likusiam mokėjimui trūko lėšų.
+## Gas tyrimas
 
-## Šaltiniai ir DI naudojimas
+Vykdykite `npm.cmd run gas`. Kiekvieną kartą sukuriama nauja Ganache 31337 grandinė. Naudojama ta pati sutartis kaip DApp, 0,12 ETH užsakymas, žyma „Maketas v1“. Scenarijus skaito eth_getTransactionReceipt laukus gasUsed ir effectiveGasPrice. [Išsaugoti matavimai](docs/gas.json) yra v0.3 sėkminga eiga. [Ankstesni v0.2 kvitai](docs/gas-v02.json) saugomi atskirai. Komanda pakeičia failą naujo paleidimo rezultatu. Skirtingų paleidimų adresai ir maišos keičiasi.
 
-DI buvo naudotas klaidų aiškinimuisi, sintaksės prisiminimui ir README filo kurimui
+| Veiksmas | Pokytis | gasUsed |
+|---|---|---:|
+| fund | Būsena ir sutarties ETH balansas | 47 746 |
+| accept | Vykdymo būsena ir terminas | 50 600 |
+| submit | Rezultato tekstas, būsena ir peržiūros terminas | 56 803 |
+| approve | Vykdytojo kreditas, galutinė būsena, išvalomas terminas | 54 587 |
+| withdraw | Kreditas išvalomas ir pervedamas ETH | 29 969 |
 
-## v0.2 ir v0.3 palyginimas
+Šiame bandyme submit kainavo daugiausia. Įrašomas naujas tekstas, atnaujinamas terminas ir būsena. withdraw apdoroja vieną kreditą, o saugyklos išvalymas gali sumažinti mokestį. Rezultatai priklauso nuo saugyklos būsenos, duomenų ilgio ir EVM versijos.
 
-Atskaita yra [uzd2.2, 17c3948] su atkurta block.h iš [uzd2, 60038a7]. Be šios pataisos antraštė įtraukdavo pati save. Prieš optimizavimą pataisyta kopija išsaugota atskirai. Abiem versijoms naudota ta pati maiša ir tas pats test.cpp.
+Rezervavimo tinklo mokestis yra 47 746 × 980 010 690 = 46 791 590 404 740 wei. Atskirai sutartyje rezervuota 120 000 000 000 000 000 wei. Užsakovas moka abi sumas skirtingais tikslais.
 
-### Pakeitimų žurnalas
+Pabaigoje eth_call iškviečia stage() ir grąžina 5 (Finished). Mazgas apskaičiuoja atsakymą vietoje, nieko neįrašo į bloką ir iš vartotojo nenuskaičiuoja transakcijos mokesčio. fund keičia būseną ir įrašomas į bloką.
 
-1. Mokėjimo metu checkTransaction jau suranda siuntėją ir gavėją. Per int& from ir int& to ji grąžina abu indeksus. Funkcijai pay nebereikia antrą kartą pereiti vartotojų sąrašo. Po šio pakeitimo atskirai paleisti teisingumo testai.
-2. Merkle medžio poroms anksčiau buvo kuriamos dviejų simbolių eilutės ir kviečiama stoi. Dabar baitas apskaičiuojamas dauginant pirmą skaitmenį iš 16 ir pridedant antrą. Pavyzdžiui, 2A reiškia 2 × 16 + 10 = 42. calculateRoot prieš konvertavimą patikrina ID ilgį ir simbolius. Patikrinti 1, 2, 3 ir 5 lapų atvejai, turinio bei tvarkos pakeitimai.
+## v0.3 peržiūra ir palyginimas
 
-### Rezultatai
+2026-12-17 · ChatGPT (Codex). Užduoties prašymas buvo parengti ketvirtą darbą kaip ankstesnius, paprastais atskirais etapais. Išsaugota v0.2 žyma. Peržiūrai naudoti sutarties, testų, sąsajos failai ir užduoties 3–7 skyrių reikalavimai. DI naudotas ir iki v0.2.
 
-Abiejų versijų testai praėjo. Sutapo pradiniai CSV failai ir visa konsolės išvestis pašalinus laiko eilutes, įskaitant 100 blokų maišas, nonce, kandidatų bandymų skaičius bei laimėtojus. Abiem atvejais priimti 9 969 mokėjimai, liko 31, bendra suma 506 867 023. Visos grandinės sudėtingumas buvo 3, išskyrus genesis.
+**Ką daryti, jei tarpininkas neatsako?** v0.2 ginčas galėjo tęstis neribotai. v0.3 įrašomas septynių parų terminas. Po jo viena iš dviejų šalių gali paskirstyti pinigus po lygiai. Pasirinkta aiški iš anksto žinoma taisyklė. Ji riboja užšaldymo laiką, bet neįvertina realios darbų kokybės ir gali būti nepalanki sąžiningai šaliai. Bet kuriuo atveju vienas dalyvis turi išsiųsti transakciją.
 
-Toje pačioje Linux aplinkoje naudotas GCC 14.2.0 su -std=c++17 -O2. Septynis kartus paeiliui paleista v0.2 ir v0.3 pora. Žemiau pateiktas vidurkis ir imties standartinis nuokrypis milisekundėmis. Matavimo metu duomenų generavimas ir išvestis neįtraukti.
+**Kaip išvengti klaidingų užklausų piniginei?** v0.3 sąsaja tikrina 200 UTF-8 baitų ribą ir sveiką procentą nuo 0 iki 100 prieš perduodama užklausą. Tikrinama, ar vis dar aktyvus tas pats adresas. Sutartis toliau pati tikrina duomenis ir teises. Naršyklėje išbandytas 101 proc. pasiūlymas ir 101 raidės „ą“ tekstas (202 baitai). Abu sustabdyti iki pasirašymo. v0.2 šiais atvejais klaidą tekdavo aptikti vėliau.
 
-| Fiksuotas darbas | v0.2, ms | v0.3, ms | Trukmė sumažėjo |
-|---|---:|---:|---:|
-| 10 000 pay iškvietimų | 96,21 ± 8,42 | 60,91 ± 5,31 | 36,7 % |
-| 1 000 Merkle šaknų po 100 lapų | 324,01 ± 24,65 | 128,19 ± 24,23 | 60,4 % |
+### Atkuriamas patikrinimas
 
-Mokėjimų bandyme einama generavimo tvarka vieną kartą, todėl sėkmingi 9 957 mokėjimai. Pilna grandinė mokėjimus maišo ir atidėtus tikrina pakartotinai. Merkle bandyme visada naudojami pirmi 100 ID. Visose matavimų porose sutapo sėkmingų mokėjimų skaičius ir šaknis. Rezultatai rodo šių dviejų operacijų laiko pokytį. Kasimo ir visos programos pagreitėjimas atskirai nevertintas. Išlieka tiesinė vartotojų paieška, būsenos kopijavimo sąnaudos ir matavimų svyravimai.
+Abiem versijoms naudojamas identiškas scripts/test.cjs. Kiekvienas testas gauna naują vietinį tinklą, penkias testines paskyras, tas pačias roles, neapmokėtą 0,12 ETH užsakymą ir tuščią sutarties balansą. Adresai pagal nutylėjimą generuojami iš naujo. Norint tiksliai pakartoti santykinį palyginimą, kiekvienoje versijoje po npm ci vykdykite `node --test scripts/test.cjs`. v0.3 papildomai paleiskite `node --test scripts/extra.cjs`.
 
-### Kaip pakartoti
+| Tikrinimas | v0.2 | v0.3 |
+|---|---|---|
+| Bendras sutarties rinkinys | 9/9 | 9/9 |
+| Pavėlavusio tarpininko scenarijus | Nėra užbaigimo termino | 2/2 papildomi testai |
+| Ginčo pradžia | Terminas išvalomas | Nustatomas 7 parų terminas |
+| Sėkmingos eigos penkių kvitų gasUsed | 239 705 | 239 705 |
 
-Abiejų versijų kopijose naudokite tą patį v0.3 benchmark.cpp šalia chain.h. PowerShell komandas vykdykite kiekvienos versijos kataloge. Viena išvesties eilutė rodo pay trukmę, Merkle trukmę, sėkmingų mokėjimų skaičių ir šaknį. Matavimo failas turi atskirą main funkciją.
-
-```powershell
-g++ -std=c++17 -O2 benchmark.cpp hash.cpp user.cpp transaction.cpp block.cpp chain.cpp -o bench.exe
-.\bench.exe
-```
-
-Pakartokite paleidimą poromis septynis kartus. Pirminiai skaičiai pateikti [matavimų lentelėje](results.csv).
+Papildomuose testuose laikas pastumiamas 7 paras ir 1 sekundę. Iki termino dalybos atmetamos. Po jo atmetami pašalinis adresas ir pavėluotas tarpininkas. Tikrinamas kiekvienas teisėtas iniciatorius atskirai, pakartojimo draudimas, du kreditai po 0,06 ETH ir nulinis galutinis balansas. Papildomas scenarijus per vietinį RPC taip pat išbandytas Chromium. Pagrindinės eigos gasUsed suma nepasikeitė. Kvitų mokesčiai wei skiriasi dėl skirtingos efektyvios gas kainos.
